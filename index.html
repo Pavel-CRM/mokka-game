@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Мокка — Раздели на три!</title>
+  <style>
+    :root {
+      --orange: #FF5A1E;
+      --orange-light: #FF8C5A;
+      --orange-dark: #CC3300;
+      --bg: #130800;
+      --card: #231200;
+      --text: #FFF5F0;
+      --muted: #A07868;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body {
+      width:100%; height:100%; overflow:hidden;
+      background:var(--bg);
+      font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+      color:var(--text); touch-action:none;
+    }
+    #app { width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+    #wrap {
+      position:relative;
+      width:min(100vw,420px); height:min(100vh,780px);
+      overflow:hidden;
+      background:radial-gradient(ellipse at 50% 0%, #2a0e00 0%, var(--bg) 70%);
+    }
+    .screen {
+      position:absolute; inset:0;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      padding:24px; opacity:1; transition:opacity .25s;
+    }
+    .screen.hidden { opacity:0; pointer-events:none; }
+
+    /* TITLE */
+    .logo {
+      font-size:58px; font-weight:900; letter-spacing:4px;
+      background:linear-gradient(135deg,#FFB38A,#FF5A1E,#CC3300);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+    .logo-sub { font-size:13px; color:var(--muted); letter-spacing:2px; margin-bottom:40px; }
+    .game-title { font-size:30px; font-weight:800; text-align:center; margin-bottom:10px; }
+    .game-desc {
+      font-size:15px; color:var(--muted); text-align:center; line-height:1.6;
+      max-width:300px; margin-bottom:44px;
+    }
+
+    /* BUTTONS */
+    .btn {
+      padding:15px 44px; border-radius:50px; border:none;
+      font-size:17px; font-weight:700; cursor:pointer;
+      transition:transform .1s,box-shadow .1s; user-select:none;
+    }
+    .btn:active { transform:scale(.94); }
+    .btn-primary {
+      background:linear-gradient(135deg,#FF5A1E,#CC3300);
+      color:#fff; box-shadow:0 6px 28px rgba(255,90,30,.5);
+    }
+    .btn-outline {
+      background:rgba(255,90,30,.12); color:var(--orange-light);
+      border:2px solid var(--orange); margin-top:12px;
+    }
+
+    /* LEVEL INTRO */
+    .intro-emoji { font-size:90px; margin-bottom:12px; filter:drop-shadow(0 4px 18px rgba(255,90,30,.5)); }
+    .intro-level { font-size:13px; color:var(--muted); letter-spacing:2px; margin-bottom:6px; }
+    .intro-name { font-size:32px; font-weight:800; margin-bottom:10px; }
+    .intro-hint {
+      font-size:14px; color:var(--muted); text-align:center;
+      line-height:1.6; max-width:280px; margin-bottom:36px;
+    }
+
+    /* GAME */
+    #screen-game { padding:12px 12px 8px; justify-content:flex-start; }
+    #game-top {
+      width:100%; display:flex; align-items:center;
+      justify-content:space-between; margin-bottom:10px;
+    }
+    .lvl-pill {
+      background:var(--orange); padding:5px 14px; border-radius:20px;
+      font-size:13px; font-weight:700;
+    }
+    .toy-lbl { font-size:16px; font-weight:700; }
+    .cuts-wrap { display:flex; gap:7px; align-items:center; }
+    .cut-dot {
+      width:13px; height:13px; border-radius:50%;
+      border:2px solid #4a2010; transition:all .2s;
+    }
+    .cut-dot.done0 { background:#F59E0B; border-color:#F59E0B; box-shadow:0 0 8px #F59E0B; }
+    .cut-dot.done1 { background:#3B82F6; border-color:#3B82F6; box-shadow:0 0 8px #3B82F6; }
+    #canvas-wrap { position:relative; touch-action:none; flex-shrink:0; }
+    #gameCanvas { display:block; touch-action:none; cursor:crosshair; border-radius:20px; }
+    #hint-text {
+      font-size:13px; color:var(--muted); text-align:center;
+      padding:8px 0 0; min-height:28px; transition:color .2s;
+    }
+    #hint-text.error { color:#FF4444; font-weight:700; }
+
+    @keyframes shake {
+      0%,100%{transform:translateX(0)}
+      20%{transform:translateX(-8px)}
+      40%{transform:translateX(8px)}
+      60%{transform:translateX(-6px)}
+      80%{transform:translateX(6px)}
+    }
+    .shake { animation:shake .35s ease; }
+
+    /* RESULT */
+    .result-title { font-size:22px; font-weight:800; margin-bottom:4px; }
+    .result-stars { font-size:44px; letter-spacing:6px; margin-bottom:4px; }
+    .result-score { font-size:72px; font-weight:900; line-height:1; margin-bottom:16px; color:var(--orange); }
+    .pieces-row { display:flex; gap:10px; width:100%; margin-bottom:22px; }
+    .piece-card {
+      flex:1; background:var(--card); border-radius:16px; padding:12px 10px;
+      text-align:center; border:1px solid #3a1800;
+    }
+    .piece-pct { font-size:24px; font-weight:800; }
+    .piece-lbl { font-size:11px; color:var(--muted); margin-top:2px; }
+    .diff-chip {
+      display:inline-block; margin-top:4px;
+      padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700;
+    }
+    .diff-good { background:rgba(16,185,129,.2); color:#10B981; }
+    .diff-ok   { background:rgba(251,191,36,.2);  color:#FBBF24; }
+    .diff-bad  { background:rgba(239,68,68,.2);   color:#EF4444; }
+    .result-msg { font-size:15px; color:var(--muted); text-align:center; margin-bottom:24px; }
+
+    /* FINAL */
+    .final-emoji { font-size:80px; margin-bottom:12px; }
+    .final-title { font-size:28px; font-weight:800; text-align:center; margin-bottom:8px; }
+    .final-sub   { font-size:15px; color:var(--muted); text-align:center; margin-bottom:20px; }
+    .final-score-lbl { font-size:14px; color:var(--muted); }
+    .final-score-val {
+      font-size:80px; font-weight:900; line-height:1; margin-bottom:28px;
+      background:linear-gradient(135deg,#FFB38A,#FF5A1E,#CC3300);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+    .final-promo {
+      background:var(--card); border:1px solid #3a1800; border-radius:20px;
+      padding:20px 24px; text-align:center; max-width:310px; margin-bottom:28px;
+    }
+    .final-promo p { font-size:14px; color:var(--muted); line-height:1.6; margin-bottom:14px; }
+    .final-promo p strong { color:var(--text); }
+    .mokka-link {
+      display:inline-block;
+      background:linear-gradient(135deg,#FF5A1E,#CC3300);
+      color:#fff; font-weight:700; font-size:15px;
+      padding:12px 28px; border-radius:50px; text-decoration:none;
+      box-shadow:0 4px 20px rgba(255,90,30,.45);
+      transition:transform .1s, box-shadow .1s;
+    }
+    .mokka-link:active { transform:scale(.95); }
+
+    /* PROGRESS DOTS */
+    .prog-row { display:flex; gap:7px; margin-bottom:20px; }
+    .prog-dot { width:9px; height:9px; border-radius:50%; background:#3a1800; transition:all .25s; }
+    .prog-dot.done { background:var(--orange); }
+    .prog-dot.cur  { background:#FF8C5A; box-shadow:0 0 8px #FF8C5A; }
+  </style>
+</head>
+<body>
+<div id="app"><div id="wrap">
+
+  <!-- TITLE -->
+  <div id="screen-title" class="screen">
+    <div class="logo">МОККА</div>
+    <div class="logo-sub">КУПИ СЕЙЧАС — ПЛАТИ ЧАСТЯМИ</div>
+    <div class="game-title">Раздели на три!</div>
+    <div class="game-desc">Нарисуй два разреза так, чтобы разделить игрушку на три равные части. Чем точнее — тем больше очков!</div>
+    <button class="btn btn-primary" onclick="startGame()">Играть</button>
+  </div>
+
+  <!-- LEVEL INTRO -->
+  <div id="screen-intro" class="screen hidden">
+    <div class="intro-level" id="intro-level-lbl">УРОВЕНЬ 1 ИЗ 5</div>
+    <div class="intro-emoji" id="intro-emoji">🎁</div>
+    <div class="intro-name" id="intro-name">Подарок</div>
+    <div class="intro-hint" id="intro-hint">Проведи два разреза, чтобы поделить игрушку ровно на три части!</div>
+    <div class="prog-row" id="intro-prog"></div>
+    <button class="btn btn-primary" onclick="startLevel()">Разрезать!</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="screen-game" class="screen hidden">
+    <div id="game-top">
+      <span class="lvl-pill" id="game-lvl-lbl">Ур. 1</span>
+      <span class="toy-lbl" id="game-toy-lbl">Подарок</span>
+      <div class="cuts-wrap">
+        <div class="cut-dot" id="dot0"></div>
+        <div class="cut-dot" id="dot1"></div>
+      </div>
+    </div>
+    <div id="canvas-wrap">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+    <div id="hint-text">Проведи первый разрез ✂️</div>
+  </div>
+
+  <!-- RESULT -->
+  <div id="screen-result" class="screen hidden">
+    <div class="result-title" id="res-title">Отлично!</div>
+    <div class="result-stars" id="res-stars">⭐⭐⭐</div>
+    <div class="result-score" id="res-score">82</div>
+    <div class="pieces-row" id="res-pieces"></div>
+    <div class="result-msg" id="res-msg"></div>
+    <div class="prog-row" id="res-prog"></div>
+    <button class="btn btn-primary" id="res-btn" onclick="nextLevel()">Следующий уровень</button>
+    <button class="btn btn-outline" onclick="retryLevel()">Попробовать снова</button>
+  </div>
+
+  <!-- FINAL -->
+  <div id="screen-final" class="screen hidden">
+    <div class="final-emoji">🏆</div>
+    <div class="final-title">Все игрушки разделены!</div>
+    <div class="final-sub">Ты настоящий мастер равных частей 🎉</div>
+    <div class="final-score-lbl">Итоговый счёт</div>
+    <div class="final-score-val" id="final-score-val">420</div>
+    <div class="final-promo">
+      <p>А знаешь, что ещё приятно делить на части?<br><strong>Оплату за покупки!</strong> Загляни к партнёрам Мокка и покупай любимые товары, оплачивая удобными частями.</p>
+      <a class="mokka-link" href="https://mokka.ru/shops/" target="_blank" rel="noopener">Магазины-партнёры →</a>
+    </div>
+    <button class="btn btn-outline" style="margin-top:0" onclick="restartGame()">Играть снова</button>
+  </div>
+
+</div></div>
+<script>
+// ── CONSTANTS ──────────────────────────────────
+const CW = 400, CH = 460;
+const LEVELS = [
+  { name:'Подарок',    emoji:'🎁', minScore:30, draw:'gift' },
+  { name:'Мячик',      emoji:'⚽', minScore:45, draw:'ball' },
+  { name:'Машинка',    emoji:'🚗', minScore:55, draw:'car'  },
+  { name:'Медвежонок', emoji:'🧸', minScore:60, draw:'bear' },
+  { name:'Кукла',      emoji:'🎀', minScore:65, draw:'doll' },
+];
+const CUT_COLORS = ['#F59E0B','#3B82F6'];
+const ZONE_COLORS = [[255,110,60],[60,200,100],[60,130,255]];
+
+// ── STATE ──────────────────────────────────────
+let g = {
+  level:0, scores:[], lines:[], drawing:false,
+  startPt:null, curPt:null, mask:null, result:null,
+  showing:false, crossBlocked:false,
+};
+
+// ── CANVAS ─────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+function setupCanvas() {
+  const maxW = Math.min(window.innerWidth, 420) - 24;
+  const maxH = Math.min(window.innerHeight, 780) - 100;
+  const scale = Math.min(maxW/CW, maxH/CH, 1);
+  canvas.width = CW; canvas.height = CH;
+  canvas.style.width  = Math.round(CW*scale)+'px';
+  canvas.style.height = Math.round(CH*scale)+'px';
+}
+
+// ── DRAWING HELPERS ────────────────────────────
+function shadow(c, col, blur, ox, oy) {
+  c.shadowColor=col; c.shadowBlur=blur; c.shadowOffsetX=ox; c.shadowOffsetY=oy;
+}
+function noShadow(c) {
+  c.shadowColor='transparent'; c.shadowBlur=0; c.shadowOffsetX=0; c.shadowOffsetY=0;
+}
+function polygon(c, cx, cy, r, sides, rot) {
+  c.beginPath();
+  for (let i=0;i<sides;i++) {
+    const a = rot + i*Math.PI*2/sides;
+    i===0 ? c.moveTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r)
+           : c.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r);
+  }
+  c.closePath();
+}
+
+// roundRect polyfill
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r) {
+    r = Math.min(r||0, w/2, h/2);
+    this.moveTo(x+r,y);
+    this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+    this.arcTo(x,y+h,x,y,r);     this.arcTo(x,y,x+w,y,r);
+    this.closePath(); return this;
+  };
+}
+
+// ── TOY: GIFT BOX ──────────────────────────────
+function drawGift(c, sil) {
+  const bx=95, by=148, bw=210, bh=268;
+  if (sil) {
+    c.fillStyle='#000';
+    c.beginPath(); c.roundRect(bx,by,bw,bh,12); c.fill();
+    c.fillRect(bx+95,by,20,bh);
+    c.fillRect(bx,by+110,bw,36);
+    c.beginPath(); c.ellipse(172,148,62,32,-0.42,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(228,148,62,32,0.42,0,Math.PI*2);  c.fill();
+    c.beginPath(); c.arc(200,148,26,0,Math.PI*2); c.fill();
+    return;
+  }
+  shadow(c,'rgba(0,0,0,.5)',28,8,16);
+  let bg=c.createLinearGradient(bx,by,bx+bw,by+bh);
+  bg.addColorStop(0,'#F472B6'); bg.addColorStop(0.5,'#EC4899'); bg.addColorStop(1,'#9D174D');
+  c.fillStyle=bg; c.beginPath(); c.roundRect(bx,by,bw,bh,12); c.fill();
+  noShadow(c);
+
+  // Side shading
+  let side=c.createLinearGradient(bx,by,bx,by+bh);
+  side.addColorStop(0,'rgba(255,255,255,.18)'); side.addColorStop(0.4,'rgba(255,255,255,0)'); side.addColorStop(1,'rgba(0,0,0,.25)');
+  c.fillStyle=side; c.beginPath(); c.roundRect(bx,by,bw,bh,12); c.fill();
+
+  // Polka dots
+  c.fillStyle='rgba(255,255,255,.15)';
+  [[118,185],[242,200],[130,285],[260,320],[112,370],[235,385]].forEach(([x,y])=>{
+    c.beginPath(); c.arc(x,y,9,0,Math.PI*2); c.fill();
+  });
+
+  // Ribbon H
+  let rg=c.createLinearGradient(bx,by+110,bx,by+146);
+  rg.addColorStop(0,'#FDE68A'); rg.addColorStop(0.5,'#F59E0B'); rg.addColorStop(1,'#D97706');
+  c.fillStyle=rg; c.fillRect(bx,by+110,bw,36);
+  c.fillStyle=rg; c.fillRect(bx+95,by,20,bh);
+  c.fillStyle='rgba(255,255,255,.35)'; c.fillRect(bx+99,by+114,12,28);
+
+  // Bow shadow
+  c.save(); c.globalAlpha=.3; c.fillStyle='#78350F';
+  c.beginPath(); c.ellipse(174,152,62,32,-0.42,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(226,152,62,32,0.42,0,Math.PI*2);  c.fill();
+  c.restore();
+
+  // Bow lobes
+  let bl=c.createRadialGradient(172,140,3,172,148,58);
+  bl.addColorStop(0,'#FEF3C7'); bl.addColorStop(1,'#D97706');
+  c.fillStyle=bl;
+  c.beginPath(); c.ellipse(172,148,62,32,-0.42,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(228,148,62,32,0.42,0,Math.PI*2);  c.fill();
+  c.fillStyle='rgba(255,255,255,.3)';
+  c.beginPath(); c.ellipse(160,140,28,14,-0.42,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(238,140,28,14,0.42,0,Math.PI*2);  c.fill();
+
+  // Knot
+  let kn=c.createRadialGradient(197,144,2,200,148,22);
+  kn.addColorStop(0,'#FEF3C7'); kn.addColorStop(1,'#B45309');
+  c.fillStyle=kn; c.beginPath(); c.arc(200,148,22,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.4)'; c.beginPath(); c.arc(194,143,9,0,Math.PI*2); c.fill();
+
+  c.fillStyle='rgba(255,255,255,.12)'; c.beginPath(); c.roundRect(bx+8,by+8,75,115,6); c.fill();
+  c.strokeStyle='rgba(255,255,255,.2)'; c.lineWidth=1.5;
+  c.beginPath(); c.roundRect(bx+1,by+1,bw-2,bh-2,11); c.stroke();
+}
+
+// ── TOY: SOCCER BALL ───────────────────────────
+function drawBall(c, sil) {
+  const cx=200, cy=235, r=155;
+  if (sil) {
+    c.fillStyle='#000'; c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.fill(); return;
+  }
+  shadow(c,'rgba(0,0,0,.45)',30,8,18);
+  let base=c.createRadialGradient(cx-45,cy-55,15,cx,cy,r);
+  base.addColorStop(0,'#FFFFFF'); base.addColorStop(1,'#D0D0D0');
+  c.fillStyle=base; c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.fill();
+  noShadow(c);
+
+  c.save();
+  c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.clip();
+  c.fillStyle='#111';
+  // Center pentagon
+  polygon(c, cx, cy, r*0.2, 5, -Math.PI/2); c.fill();
+  // 5 hexagons around center
+  for (let i=0;i<5;i++) {
+    const a = -Math.PI/2 + i*Math.PI*2/5;
+    polygon(c, cx+Math.cos(a)*r*0.43, cy+Math.sin(a)*r*0.43, r*0.21, 6, a+Math.PI/6);
+    c.fill();
+  }
+  // 5 outer pentagons
+  for (let i=0;i<5;i++) {
+    const a = -Math.PI/2 + (i+0.5)*Math.PI*2/5;
+    polygon(c, cx+Math.cos(a)*r*0.76, cy+Math.sin(a)*r*0.76, r*0.21, 5, a);
+    c.fill();
+  }
+  c.restore();
+
+  // Highlight
+  c.save();
+  c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.clip();
+  let shine=c.createRadialGradient(cx-r*.42,cy-r*.48,2,cx-r*.3,cy-r*.35,r*.55);
+  shine.addColorStop(0,'rgba(255,255,255,.65)'); shine.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=shine; c.fillRect(cx-r,cy-r,r*2,r*2);
+  c.restore();
+  c.strokeStyle='rgba(0,0,0,.12)'; c.lineWidth=2;
+  c.beginPath(); c.arc(cx,cy,r,0,Math.PI*2); c.stroke();
+}
+
+// ── TOY: CAR ───────────────────────────────────
+function drawCar(c, sil) {
+  if (sil) {
+    c.fillStyle='#000';
+    c.beginPath(); c.roundRect(28,230,344,140,20); c.fill();
+    c.beginPath();
+    c.moveTo(88,230); c.lineTo(120,158); c.lineTo(282,158); c.lineTo(314,230);
+    c.closePath(); c.fill();
+    c.beginPath(); c.ellipse(105,370,54,44,0,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(295,370,54,44,0,0,Math.PI*2); c.fill();
+    return;
+  }
+
+  shadow(c,'rgba(0,0,0,.5)',30,8,18);
+  let bodyG=c.createLinearGradient(28,230,28,370);
+  bodyG.addColorStop(0,'#60A5FA'); bodyG.addColorStop(0.6,'#2563EB'); bodyG.addColorStop(1,'#1E40AF');
+  c.fillStyle=bodyG; c.beginPath(); c.roundRect(28,230,344,140,20); c.fill();
+  noShadow(c);
+
+  let cabG=c.createLinearGradient(88,158,312,230);
+  cabG.addColorStop(0,'#93C5FD'); cabG.addColorStop(1,'#3B82F6');
+  c.fillStyle=cabG;
+  c.beginPath(); c.moveTo(88,230); c.lineTo(120,158); c.lineTo(282,158); c.lineTo(314,230); c.closePath(); c.fill();
+
+  // Windows
+  c.fillStyle='rgba(186,230,253,.82)';
+  c.beginPath(); c.moveTo(108,227); c.lineTo(130,168); c.lineTo(197,168); c.lineTo(197,227); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(203,227); c.lineTo(203,168); c.lineTo(272,168); c.lineTo(294,227); c.closePath(); c.fill();
+  // Glare on windows
+  c.fillStyle='rgba(255,255,255,.3)';
+  c.beginPath(); c.moveTo(113,224); c.lineTo(130,182); c.lineTo(148,182); c.lineTo(133,224); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(206,224); c.lineTo(206,182); c.lineTo(222,182); c.lineTo(222,224); c.closePath(); c.fill();
+
+  // Body highlight stripe
+  let stripe=c.createLinearGradient(28,230,28,280);
+  stripe.addColorStop(0,'rgba(255,255,255,.25)'); stripe.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=stripe; c.beginPath(); c.roundRect(28,230,344,55,20); c.fill();
+
+  // Door line + handles
+  c.strokeStyle='rgba(30,64,175,.6)'; c.lineWidth=2;
+  c.beginPath(); c.moveTo(200,234); c.lineTo(200,365); c.stroke();
+  c.fillStyle='rgba(255,255,255,.5)';
+  c.beginPath(); c.roundRect(148,300,24,8,4); c.fill();
+  c.beginPath(); c.roundRect(228,300,24,8,4); c.fill();
+
+  // Wheel housings
+  c.fillStyle='#1E3A8A';
+  c.beginPath(); c.ellipse(105,370,64,46,0,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(295,370,64,46,0,0,Math.PI*2); c.fill();
+
+  // Tires
+  let wg=c.createRadialGradient(105,365,4,105,370,50);
+  wg.addColorStop(0,'#6B7280'); wg.addColorStop(0.45,'#374151'); wg.addColorStop(1,'#0f0f0f');
+  c.fillStyle=wg;
+  c.beginPath(); c.ellipse(105,370,50,41,0,0,Math.PI*2); c.fill();
+  c.fillStyle=wg;
+  c.beginPath(); c.ellipse(295,370,50,41,0,0,Math.PI*2); c.fill();
+
+  // Chrome rims
+  let rim=c.createRadialGradient(103,368,2,105,370,20);
+  rim.addColorStop(0,'#E5E7EB'); rim.addColorStop(1,'#9CA3AF');
+  c.fillStyle=rim;
+  c.beginPath(); c.arc(105,370,20,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(295,370,20,0,Math.PI*2); c.fill();
+  c.strokeStyle='#D1D5DB'; c.lineWidth=2.5;
+  for (let i=0;i<5;i++) {
+    const a=i*Math.PI*2/5;
+    c.beginPath(); c.moveTo(105,370); c.lineTo(105+Math.cos(a)*18,370+Math.sin(a)*18); c.stroke();
+    c.beginPath(); c.moveTo(295,370); c.lineTo(295+Math.cos(a)*18,370+Math.sin(a)*18); c.stroke();
+  }
+  c.fillStyle='#374151';
+  c.beginPath(); c.arc(105,370,5,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(295,370,5,0,Math.PI*2); c.fill();
+
+  // Headlights
+  let hl=c.createRadialGradient(36,272,2,40,278,14);
+  hl.addColorStop(0,'#FFFBEB'); hl.addColorStop(1,'#FDE68A');
+  c.fillStyle=hl; c.beginPath(); c.ellipse(40,278,15,11,0,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(37,274,7,5,0,0,Math.PI*2); c.fill();
+  c.fillStyle='#EF4444'; c.beginPath(); c.ellipse(360,278,15,11,0,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,120,120,.6)'; c.beginPath(); c.ellipse(357,274,7,5,0,0,Math.PI*2); c.fill();
+}
+
+// ── TOY: BEAR ──────────────────────────────────
+function drawBear(c, sil) {
+  if (sil) {
+    c.fillStyle='#000';
+    c.beginPath(); c.ellipse(200,320,95,112,0,0,Math.PI*2); c.fill();
+    c.beginPath(); c.arc(200,180,78,0,Math.PI*2); c.fill();
+    c.beginPath(); c.arc(138,114,30,0,Math.PI*2); c.fill();
+    c.beginPath(); c.arc(262,114,30,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(108,305,28,60,-0.25,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(292,305,28,60,0.25,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(158,430,36,50,0.1,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(242,430,36,50,-0.1,0,Math.PI*2); c.fill();
+    return;
+  }
+
+  shadow(c,'rgba(0,0,0,.45)',28,7,16);
+  let lg=c.createRadialGradient(158,415,5,158,430,48);
+  lg.addColorStop(0,'#FBBF24'); lg.addColorStop(1,'#92400E');
+  c.fillStyle=lg;
+  c.beginPath(); c.ellipse(158,430,36,50,0.1,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(242,430,36,50,-0.1,0,Math.PI*2); c.fill();
+  noShadow(c);
+
+  // Paw pads on feet
+  c.fillStyle='#7C3508';
+  [[150,452],[158,454],[166,452],[234,452],[242,454],[250,452]].forEach(([x,y])=>{
+    c.beginPath(); c.arc(x,y,5,0,Math.PI*2); c.fill();
+  });
+
+  // Arms
+  let ag=c.createRadialGradient(108,290,4,108,305,58);
+  ag.addColorStop(0,'#FBBF24'); ag.addColorStop(1,'#92400E');
+  c.fillStyle=ag;
+  c.beginPath(); c.ellipse(108,305,28,60,-0.25,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(292,305,28,60,0.25,0,Math.PI*2); c.fill();
+  c.fillStyle='#92400E';
+  c.beginPath(); c.ellipse(100,350,13,8,0.3,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(300,350,13,8,-0.3,0,Math.PI*2); c.fill();
+
+  // Body
+  let bg=c.createRadialGradient(178,290,10,200,316,108);
+  bg.addColorStop(0,'#FCD34D'); bg.addColorStop(0.6,'#F59E0B'); bg.addColorStop(1,'#92400E');
+  shadow(c,'rgba(0,0,0,.3)',20,5,10);
+  c.fillStyle=bg; c.beginPath(); c.ellipse(200,320,95,112,0,0,Math.PI*2); c.fill();
+  noShadow(c);
+
+  // Tummy
+  let tg=c.createRadialGradient(200,330,5,200,335,62);
+  tg.addColorStop(0,'#FEF3C7'); tg.addColorStop(1,'#FDE68A');
+  c.fillStyle=tg; c.beginPath(); c.ellipse(200,342,52,62,0,0,Math.PI*2); c.fill();
+
+  // Scarf
+  let scG=c.createLinearGradient(112,256,290,256);
+  scG.addColorStop(0,'#EF4444'); scG.addColorStop(0.5,'#DC2626'); scG.addColorStop(1,'#EF4444');
+  c.fillStyle=scG;
+  c.beginPath();
+  c.moveTo(114,248); c.quadraticCurveTo(200,270,286,248);
+  c.lineTo(286,268); c.quadraticCurveTo(200,290,114,268); c.closePath(); c.fill();
+  c.strokeStyle='rgba(255,255,255,.35)'; c.lineWidth=3;
+  [130,155,180,205,230,255,270].forEach(x=>{
+    c.beginPath(); c.moveTo(x,250); c.lineTo(x,267); c.stroke();
+  });
+  c.fillStyle='#DC2626';
+  c.beginPath(); c.ellipse(200,268,18,22,0,0,Math.PI*2); c.fill();
+  c.beginPath();
+  c.moveTo(194,286); c.bezierCurveTo(188,310,175,320,170,335);
+  c.lineTo(186,335); c.bezierCurveTo(188,322,198,312,206,290); c.closePath(); c.fill();
+
+  // Ears
+  let earG=c.createRadialGradient(138,106,2,138,114,28);
+  earG.addColorStop(0,'#FCD34D'); earG.addColorStop(1,'#92400E');
+  c.fillStyle=earG; c.beginPath(); c.arc(138,114,30,0,Math.PI*2); c.fill();
+  c.fillStyle='#FDE68A'; c.beginPath(); c.arc(138,116,17,0,Math.PI*2); c.fill();
+  let earG2=c.createRadialGradient(262,106,2,262,114,28);
+  earG2.addColorStop(0,'#FCD34D'); earG2.addColorStop(1,'#92400E');
+  c.fillStyle=earG2; c.beginPath(); c.arc(262,114,30,0,Math.PI*2); c.fill();
+  c.fillStyle='#FDE68A'; c.beginPath(); c.arc(262,116,17,0,Math.PI*2); c.fill();
+
+  // Head
+  let hg=c.createRadialGradient(178,162,8,200,180,76);
+  hg.addColorStop(0,'#FCD34D'); hg.addColorStop(0.7,'#F59E0B'); hg.addColorStop(1,'#92400E');
+  shadow(c,'rgba(0,0,0,.25)',16,4,8);
+  c.fillStyle=hg; c.beginPath(); c.arc(200,180,78,0,Math.PI*2); c.fill();
+  noShadow(c);
+
+  // Muzzle
+  let mG=c.createRadialGradient(200,202,3,200,206,36);
+  mG.addColorStop(0,'#FEF3C7'); mG.addColorStop(1,'#FDE68A');
+  c.fillStyle=mG; c.beginPath(); c.ellipse(200,207,36,28,0,0,Math.PI*2); c.fill();
+
+  // Eyes
+  c.fillStyle='#1F2937';
+  c.beginPath(); c.arc(176,168,10,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(224,168,10,0,Math.PI*2); c.fill();
+  c.fillStyle='#fff';
+  c.beginPath(); c.arc(180,165,5,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(228,165,5,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.7)';
+  c.beginPath(); c.arc(182,163,2,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(230,163,2,0,Math.PI*2); c.fill();
+
+  // Nose
+  let ng=c.createLinearGradient(194,193,206,203);
+  ng.addColorStop(0,'#78350F'); ng.addColorStop(1,'#451A03');
+  c.fillStyle=ng; c.beginPath(); c.ellipse(200,196,13,9,0,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.25)'; c.beginPath(); c.ellipse(196,193,5,3,0,0,Math.PI*2); c.fill();
+
+  // Mouth
+  c.strokeStyle='#78350F'; c.lineWidth=2.5; c.lineCap='round';
+  c.beginPath(); c.moveTo(200,205); c.lineTo(200,212); c.stroke();
+  c.beginPath(); c.moveTo(192,212); c.quadraticCurveTo(200,220,208,212); c.stroke();
+
+  // Head shine
+  c.fillStyle='rgba(255,255,255,.22)';
+  c.beginPath(); c.ellipse(172,154,26,16,-0.3,0,Math.PI*2); c.fill();
+}
+
+// ── TOY: DOLL ──────────────────────────────────
+function drawDoll(c, sil) {
+  if (sil) {
+    c.fillStyle='#000';
+    c.beginPath(); c.arc(200,85,62,0,Math.PI*2); c.fill();
+    c.beginPath(); c.moveTo(200,140); c.lineTo(82,402); c.lineTo(318,402); c.closePath(); c.fill();
+    c.beginPath(); c.roundRect(163,138,74,92,8); c.fill();
+    c.beginPath(); c.ellipse(125,210,26,66,-0.4,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(275,210,26,66,0.4,0,Math.PI*2); c.fill();
+    c.beginPath(); c.roundRect(155,399,38,66,10); c.fill();
+    c.beginPath(); c.roundRect(207,399,38,66,10); c.fill();
+    return;
+  }
+
+  // Legs
+  shadow(c,'rgba(0,0,0,.4)',20,5,12);
+  let lg=c.createLinearGradient(155,399,155,465);
+  lg.addColorStop(0,'#FECACA'); lg.addColorStop(1,'#FCA5A5');
+  c.fillStyle=lg;
+  c.beginPath(); c.roundRect(155,397,38,68,10); c.fill();
+  c.beginPath(); c.roundRect(207,397,38,68,10); c.fill();
+  noShadow(c);
+
+  // Shoes
+  let shG=c.createLinearGradient(155,455,193,465);
+  shG.addColorStop(0,'#BE185D'); shG.addColorStop(1,'#9D174D');
+  c.fillStyle=shG;
+  c.beginPath(); c.ellipse(174,462,26,14,0,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(226,462,26,14,0,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.3)';
+  c.beginPath(); c.ellipse(168,457,12,6,0,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(220,457,12,6,0,0,Math.PI*2); c.fill();
+
+  // Dress tutu layers
+  for (let layer=0; layer<3; layer++) {
+    const puff = layer*8, alpha = 0.9-layer*0.15;
+    let dg=c.createLinearGradient(82,140,318,402);
+    dg.addColorStop(0, layer===0?'#FBC0D8':'#F9A8D4');
+    dg.addColorStop(1, layer===0?'#BE185D':'#DB2777');
+    c.save(); c.globalAlpha=alpha; c.fillStyle=dg;
+    c.beginPath();
+    c.moveTo(200,140);
+    c.bezierCurveTo(160-puff,200,70-puff,320,78-puff,402);
+    c.lineTo(322+puff,402);
+    c.bezierCurveTo(330+puff,320,240+puff,200,200,140);
+    c.closePath(); c.fill();
+    c.restore();
+  }
+
+  // Sparkle stars on dress
+  c.fillStyle='rgba(255,255,255,.5)';
+  [[148,230],[240,255],[165,328],[228,365],[128,358],[262,298],[190,290]].forEach(([x,y])=>{
+    for (let i=0;i<4;i++) {
+      const a=i*Math.PI/2, r1=6, r2=2;
+      c.beginPath();
+      c.moveTo(x+Math.cos(a)*r1,y+Math.sin(a)*r1);
+      c.lineTo(x+Math.cos(a+0.4)*r2,y+Math.sin(a+0.4)*r2);
+      c.lineTo(x+Math.cos(a+Math.PI/2)*r1,y+Math.sin(a+Math.PI/2)*r1);
+      c.lineTo(x+Math.cos(a+Math.PI/2-0.4)*r2,y+Math.sin(a+Math.PI/2-0.4)*r2);
+    }
+    c.fill();
+  });
+
+  // Bodice
+  let bodG=c.createLinearGradient(163,138,237,230);
+  bodG.addColorStop(0,'#FCE7F3'); bodG.addColorStop(1,'#F472B6');
+  shadow(c,'rgba(0,0,0,.2)',10,2,4);
+  c.fillStyle=bodG; c.beginPath(); c.roundRect(163,138,74,92,8); c.fill();
+  noShadow(c);
+  c.strokeStyle='#EC4899'; c.lineWidth=2;
+  c.beginPath(); c.moveTo(163,155); c.quadraticCurveTo(200,145,237,155); c.stroke();
+  let beltG=c.createLinearGradient(163,226,163,234);
+  beltG.addColorStop(0,'#EC4899'); beltG.addColorStop(1,'#BE185D');
+  c.fillStyle=beltG; c.fillRect(163,224,74,10);
+  c.fillStyle='#FDE68A'; c.beginPath(); c.roundRect(196,222,8,14,2); c.fill();
+
+  // Arms
+  shadow(c,'rgba(0,0,0,.3)',14,3,8);
+  let armG=c.createRadialGradient(125,195,4,125,210,62);
+  armG.addColorStop(0,'#FEE2E2'); armG.addColorStop(1,'#FECACA');
+  c.fillStyle=armG;
+  c.beginPath(); c.ellipse(125,210,26,66,-0.4,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(275,210,26,66,0.4,0,Math.PI*2); c.fill();
+  noShadow(c);
+  c.fillStyle='rgba(248,113,163,.5)';
+  c.beginPath(); c.ellipse(125,172,26,42,-0.4,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(275,172,26,42,0.4,0,Math.PI*2); c.fill();
+
+  // Neck
+  c.fillStyle='#FECACA'; c.beginPath(); c.roundRect(186,140,28,28,6); c.fill();
+
+  // Head
+  shadow(c,'rgba(0,0,0,.3)',18,5,10);
+  let hg=c.createRadialGradient(183,72,8,200,85,60);
+  hg.addColorStop(0,'#FEFCE8'); hg.addColorStop(1,'#FEE2E2');
+  c.fillStyle=hg; c.beginPath(); c.arc(200,85,62,0,Math.PI*2); c.fill();
+  noShadow(c);
+
+  // Crown
+  c.fillStyle='#FCD34D';
+  c.beginPath(); c.roundRect(158,44,84,12,3); c.fill();
+  [[178,32],[200,22],[222,32]].forEach(([x,y])=>{
+    c.beginPath(); c.moveTo(x-10,44); c.lineTo(x,y); c.lineTo(x+10,44); c.closePath(); c.fill();
+  });
+  ['#EF4444','#3B82F6','#EC4899','#8B5CF6','#10B981'].forEach((col,i)=>{
+    const gx=[168,182,200,218,232][i], gy=[46,38,34,38,46][i];
+    c.fillStyle=col; c.beginPath(); c.arc(gx,gy,4,0,Math.PI*2); c.fill();
+    c.fillStyle='rgba(255,255,255,.6)'; c.beginPath(); c.arc(gx-1,gy-1,2,0,Math.PI*2); c.fill();
+  });
+  c.fillStyle='rgba(255,255,255,.35)'; c.beginPath(); c.roundRect(160,45,84,4,2); c.fill();
+
+  // Hair
+  c.fillStyle='#D97706';
+  c.beginPath(); c.arc(200,58,62,Math.PI,Math.PI*2); c.closePath(); c.fill();
+  shadow(c,'rgba(0,0,0,.2)',8,3,5);
+  c.fillStyle='#B45309';
+  c.beginPath(); c.ellipse(145,82,16,48,0.3,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(255,82,16,48,-0.3,0,Math.PI*2); c.fill();
+  noShadow(c);
+  c.fillStyle='rgba(255,220,100,.4)';
+  c.beginPath(); c.ellipse(148,68,6,24,0.3,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(252,68,6,24,-0.3,0,Math.PI*2); c.fill();
+  c.fillStyle='#EC4899';
+  c.beginPath(); c.arc(145,128,9,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(255,128,9,0,Math.PI*2); c.fill();
+
+  // Face
+  c.fillStyle='#1F2937';
+  c.beginPath(); c.arc(182,91,8,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(218,91,8,0,Math.PI*2); c.fill();
+  c.fillStyle='#fff';
+  c.beginPath(); c.arc(185,88,4,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(221,88,4,0,Math.PI*2); c.fill();
+  c.fillStyle='rgba(255,255,255,.7)';
+  c.beginPath(); c.arc(186,87,2,0,Math.PI*2); c.fill();
+  c.beginPath(); c.arc(222,87,2,0,Math.PI*2); c.fill();
+
+  c.strokeStyle='#1F2937'; c.lineWidth=1.5; c.lineCap='round';
+  [[-7,-5],[-4,-8],[0,-9],[4,-8],[7,-5]].forEach(([dx,dy])=>{
+    c.beginPath(); c.moveTo(182+dx,91+dy-2); c.lineTo(182+dx,91+dy-7); c.stroke();
+    c.beginPath(); c.moveTo(218+dx,91+dy-2); c.lineTo(218+dx,91+dy-7); c.stroke();
+  });
+
+  c.fillStyle='rgba(252,165,165,.5)';
+  c.beginPath(); c.ellipse(166,104,16,10,0,0,Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(234,104,16,10,0,0,Math.PI*2); c.fill();
+  c.fillStyle='#FECACA'; c.beginPath(); c.ellipse(200,106,7,5,0,0,Math.PI*2); c.fill();
+  c.strokeStyle='#DB2777'; c.lineWidth=2.5; c.lineCap='round';
+  c.beginPath(); c.moveTo(190,115); c.quadraticCurveTo(200,124,210,115); c.stroke();
+  c.fillStyle='rgba(255,255,255,.25)';
+  c.beginPath(); c.ellipse(176,70,20,13,-0.3,0,Math.PI*2); c.fill();
+}
+
+const DRAW_FNS = { gift:drawGift, ball:drawBall, car:drawCar, bear:drawBear, doll:drawDoll };
+
+// ── MASK ───────────────────────────────────────
+function computeMask(drawId) {
+  const off=document.createElement('canvas');
+  off.width=CW; off.height=CH;
+  const c=off.getContext('2d',{willReadFrequently:true});
+  DRAW_FNS[drawId](c,true);
+  const data=c.getImageData(0,0,CW,CH).data;
+  const mask=new Uint8Array(CW*CH);
+  for(let i=0;i<CW*CH;i++) mask[i]=data[i*4+3]>60?1:0;
+  return mask;
+}
+
+// ── ZONE / SCORE ───────────────────────────────
+function getZone(x,y,L1,L2) {
+  const y1=L1.y1+(L1.y2-L1.y1)*(x/CW);
+  const y2=L2.y1+(L2.y2-L2.y1)*(x/CW);
+  const top=Math.min(y1,y2), bot=Math.max(y1,y2);
+  return y<top?0:y<bot?1:2;
+}
+function computeScore(mask,L1,L2) {
+  const cnt=[0,0,0];
+  for(let y=0;y<CH;y++) for(let x=0;x<CW;x++)
+    if(mask[y*CW+x]) cnt[getZone(x,y,L1,L2)]++;
+  const tot=cnt[0]+cnt[1]+cnt[2];
+  if(!tot) return {score:0,fracs:[0,0,0]};
+  const fracs=cnt.map(v=>v/tot);
+  const dev=fracs.reduce((s,f)=>s+Math.abs(f-1/3),0);
+  return {score:Math.max(0,Math.round((1-dev/(4/3))*100)), fracs};
+}
+
+// ── LINE UTILS ─────────────────────────────────
+function extendLine(x1,y1,x2,y2) {
+  if(Math.abs(x2-x1)<1) return {x1,y1:0,x2,y2:CH};
+  const m=(y2-y1)/(x2-x1);
+  return {x1:0, y1:y1-m*x1, x2:CW, y2:y1+m*(CW-x1)};
+}
+function linesWouldCross(L1,L2) {
+  const d=(L1.y2-L1.y1)-(L2.y2-L2.y1);
+  if(Math.abs(d)<0.5) return false;
+  const t=(L2.y1-L1.y1)/d;
+  return t>0.02 && t<0.98;
+}
+
+// ── RENDER ─────────────────────────────────────
+function renderGame(showResult) {
+  ctx.clearRect(0,0,CW,CH);
+  let bgG=ctx.createLinearGradient(0,0,0,CH);
+  bgG.addColorStop(0,'#1e0c00'); bgG.addColorStop(1,'#120800');
+  ctx.fillStyle=bgG; ctx.fillRect(0,0,CW,CH);
+
+  ctx.strokeStyle='rgba(255,90,30,.05)'; ctx.lineWidth=1;
+  for(let x=0;x<CW;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,CH);ctx.stroke();}
+  for(let y=0;y<CH;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(CW,y);ctx.stroke();}
+
+  DRAW_FNS[LEVELS[g.level].draw](ctx,false);
+
+  if(showResult && g.lines.length===2) {
+    const [L1,L2]=g.lines;
+    const img=ctx.getImageData(0,0,CW,CH);
+    const data=img.data;
+    for(let y=0;y<CH;y++) for(let x=0;x<CW;x++) {
+      if(g.mask[y*CW+x]) {
+        const z=getZone(x,y,L1,L2), i=(y*CW+x)*4;
+        const [r,gv,b]=ZONE_COLORS[z];
+        data[i]  =Math.min(255,Math.round(data[i]*0.52+r*0.48));
+        data[i+1]=Math.min(255,Math.round(data[i+1]*0.52+gv*0.48));
+        data[i+2]=Math.min(255,Math.round(data[i+2]*0.52+b*0.48));
+      }
+    }
+    ctx.putImageData(img,0,0);
+  }
+
+  g.lines.forEach((L,i)=>drawCutLine(ctx,L,CUT_COLORS[i],true,false));
+
+  if(g.drawing && g.startPt && g.curPt) {
+    const pre=extendLine(g.startPt.x,g.startPt.y,g.curPt.x,g.curPt.y);
+    const blocked=g.lines.length===1 && linesWouldCross(g.lines[0],pre);
+    drawCutLine(ctx,pre,blocked?'#FF4444':CUT_COLORS[g.lines.length],false,blocked);
+  }
+}
+
+function drawCutLine(c,L,color,committed,blocked) {
+  c.save(); c.setLineDash([]);
+  if(committed) {
+    c.strokeStyle=color+'44'; c.lineWidth=16; c.lineCap='round';
+    c.beginPath(); c.moveTo(L.x1,L.y1); c.lineTo(L.x2,L.y2); c.stroke();
+    c.strokeStyle=color; c.lineWidth=3; c.setLineDash([10,6]);
+    c.beginPath(); c.moveTo(L.x1,L.y1); c.lineTo(L.x2,L.y2); c.stroke();
+  } else {
+    c.strokeStyle=color+(blocked?'CC':'88'); c.lineWidth=2.5; c.lineCap='round'; c.setLineDash([8,5]);
+    c.beginPath(); c.moveTo(L.x1,L.y1); c.lineTo(L.x2,L.y2); c.stroke();
+    if(blocked) {
+      c.setLineDash([]); c.font='bold 24px sans-serif';
+      c.fillStyle='#FF4444'; c.textAlign='center'; c.textBaseline='middle';
+      c.fillText('✕',(L.x1+L.x2)/2,(L.y1+L.y2)/2);
+    }
+  }
+  c.restore();
+}
+
+// ── INPUT ──────────────────────────────────────
+function getPos(e) {
+  const rect=canvas.getBoundingClientRect();
+  const sx=CW/rect.width, sy=CH/rect.height;
+  const src=e.changedTouches?e.changedTouches[0]:e;
+  return {x:(src.clientX-rect.left)*sx, y:(src.clientY-rect.top)*sy};
+}
+
+canvas.addEventListener('pointerdown',e=>{
+  if(g.showing||g.lines.length>=2) return;
+  e.preventDefault();
+  g.drawing=true; g.startPt=getPos(e); g.curPt=g.startPt; g.crossBlocked=false;
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!g.drawing) return;
+  e.preventDefault();
+  g.curPt=getPos(e);
+  if(g.lines.length===1) {
+    const pre=extendLine(g.startPt.x,g.startPt.y,g.curPt.x,g.curPt.y);
+    g.crossBlocked=linesWouldCross(g.lines[0],pre);
+  }
+  renderGame(false);
+});
+canvas.addEventListener('pointerup',e=>{
+  if(!g.drawing) return;
+  e.preventDefault();
+  g.drawing=false;
+  const end=getPos(e);
+  const dx=end.x-g.startPt.x, dy=end.y-g.startPt.y;
+  if(Math.hypot(dx,dy)<20){ g.startPt=null; g.curPt=null; renderGame(false); return; }
+  const L=extendLine(g.startPt.x,g.startPt.y,end.x,end.y);
+
+  if(g.lines.length===1 && linesWouldCross(g.lines[0],L)) {
+    g.startPt=null; g.curPt=null; g.crossBlocked=false;
+    showHintError('Разрезы пересекаются — проведи по-другому ✕');
+    const wrap=document.getElementById('canvas-wrap');
+    wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('shake');
+    setTimeout(()=>wrap.classList.remove('shake'),400);
+    renderGame(false);
+    return;
+  }
+
+  g.lines.push(L); g.startPt=null; g.curPt=null; g.crossBlocked=false;
+  updateCutDots();
+  if(g.lines.length===2) setTimeout(showResult,320);
+  else { updateHint(); renderGame(false); }
+});
+
+function showHintError(msg) {
+  const el=document.getElementById('hint-text');
+  el.textContent=msg; el.classList.add('error');
+  setTimeout(()=>{ el.classList.remove('error'); updateHint(); },2200);
+}
+function updateCutDots() {
+  document.getElementById('dot0').className='cut-dot'+(g.lines.length>0?' done0':'');
+  document.getElementById('dot1').className='cut-dot'+(g.lines.length>1?' done1':'');
+}
+function updateHint() {
+  const el=document.getElementById('hint-text');
+  if(!el.classList.contains('error'))
+    el.textContent=g.lines.length===0?'Проведи первый разрез ✂️':g.lines.length===1?'Отлично! Проведи второй разрез ✂️':'';
+}
+
+// ── RESULT ─────────────────────────────────────
+function showResult() {
+  g.showing=true;
+  const res=computeScore(g.mask,g.lines[0],g.lines[1]);
+  g.result=res; g.scores.push(res.score);
+  renderGame(true);
+  const s=res.score, stars=s>=80?3:s>=50?2:s>=25?1:0;
+  document.getElementById('res-title').textContent=s>=80?'Превосходно! 🎉':s>=50?'Хорошо! 👍':s>=25?'Неплохо!':'Попробуй снова...';
+  document.getElementById('res-stars').textContent='⭐'.repeat(stars)+'☆'.repeat(3-stars);
+  document.getElementById('res-score').textContent=s;
+  const pe=document.getElementById('res-pieces');
+  pe.innerHTML='';
+  ['#F59E0B','#10B981','#3B82F6'].forEach((col,i)=>{
+    const pct=Math.round(res.fracs[i]*100), diff=Math.abs(pct-33);
+    const chip=diff<=3?`<div class="diff-chip diff-good">≈33% ✓</div>`:
+                diff<=8?`<div class="diff-chip diff-ok">${pct}%</div>`:
+                        `<div class="diff-chip diff-bad">${pct}%</div>`;
+    pe.innerHTML+=`<div class="piece-card" style="border-color:${col}44"><div class="piece-pct" style="color:${col}">${pct}%</div><div class="piece-lbl">Часть ${i+1}</div>${chip}</div>`;
+  });
+  const passed=s>=LEVELS[g.level].minScore;
+  document.getElementById('res-msg').textContent=passed?'Цель достигнута — по 33% для каждой части 🎯':`Нужно набрать ${LEVELS[g.level].minScore}+ очков. Ещё раз!`;
+  const btn=document.getElementById('res-btn');
+  if(g.level===LEVELS.length-1){ btn.textContent=passed?'К итогам!':'Ещё раз'; btn.onclick=passed?showFinal:retryLevel; }
+  else { btn.textContent='Следующий уровень →'; btn.onclick=nextLevel; }
+  buildProgDots('res-prog');
+  showScreen('result');
+}
+
+// ── NAVIGATION ─────────────────────────────────
+function showScreen(n) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  document.getElementById('screen-'+n).classList.remove('hidden');
+}
+function startGame() {
+  g={level:0,scores:[],lines:[],drawing:false,startPt:null,curPt:null,mask:null,result:null,showing:false,crossBlocked:false};
+  showIntro();
+}
+function showIntro() {
+  const lvl=LEVELS[g.level];
+  document.getElementById('intro-level-lbl').textContent=`УРОВЕНЬ ${g.level+1} ИЗ ${LEVELS.length}`;
+  document.getElementById('intro-emoji').textContent=lvl.emoji;
+  document.getElementById('intro-name').textContent=lvl.name;
+  const hints=['Проведи два разреза, чтобы поделить игрушку ровно на три части!','Мяч симметричен — нужна точность! Цель — 33.3% каждой части.','Машинка асимметрична — следи за широкой частью.','У медвежонка есть шарфик — не дай ему запутать тебя!','Кукла — финальный уровень. Максимальная точность!'];
+  document.getElementById('intro-hint').textContent=hints[g.level];
+  buildProgDots('intro-prog');
+  showScreen('intro');
+}
+function startLevel() {
+  g.lines=[]; g.drawing=false; g.startPt=null; g.curPt=null; g.showing=false; g.result=null; g.crossBlocked=false;
+  const lvl=LEVELS[g.level];
+  document.getElementById('game-lvl-lbl').textContent=`Ур. ${g.level+1}`;
+  document.getElementById('game-toy-lbl').textContent=lvl.name;
+  updateCutDots(); updateHint(); setupCanvas();
+  g.mask=computeMask(lvl.draw);
+  renderGame(false); showScreen('game');
+}
+function nextLevel() {
+  const passed=g.result&&g.result.score>=LEVELS[g.level].minScore;
+  if(!passed){ retryLevel(); return; }
+  if(g.level<LEVELS.length-1){ g.level++; showIntro(); }
+  else showFinal();
+}
+function retryLevel() {
+  if(g.scores.length>0) g.scores.pop();
+  g.lines=[]; g.drawing=false; g.startPt=null; g.curPt=null; g.showing=false; g.result=null; g.crossBlocked=false;
+  startLevel();
+}
+function showFinal() {
+  document.getElementById('final-score-val').textContent=g.scores.reduce((a,b)=>a+b,0);
+  showScreen('final');
+}
+function restartGame(){ startGame(); }
+function buildProgDots(id) {
+  const el=document.getElementById(id); el.innerHTML='';
+  for(let i=0;i<LEVELS.length;i++)
+    el.innerHTML+=`<div class="prog-dot ${i<g.level?'done':i===g.level?'cur':''}"></div>`;
+}
+
+// ── INIT ───────────────────────────────────────
+setupCanvas();
+window.addEventListener('resize',()=>{
+  setupCanvas();
+  if(!document.getElementById('screen-game').classList.contains('hidden')) renderGame(g.showing);
+});
+</script>
+</body>
+</html>
